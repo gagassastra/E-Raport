@@ -8,6 +8,7 @@ use App\Models\Classroom;
 use App\Models\EducationProgram;
 use App\Models\Role;
 use App\Models\SchoolProfile;
+use App\Models\Setting;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\ActivityLogger;
@@ -16,6 +17,7 @@ use App\Services\ReportDataBuilder;
 use App\Support\PngNormalizer;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -309,8 +311,9 @@ class StudentController extends Controller
         ]);
 
         $loginUrl = ReportDataBuilder::baseUrl().route('login', [], false);
-        $qrLogin = QrService::svgDataUri($loginUrl, 130);
-        $cards = [$this->buildLoginCardData($student, $loginUrl)];
+        $qrLogin = QrService::pngDataUri($loginUrl, 3);
+        $activeYearName = AcademicYear::active()?->nama ?? '-';
+        $cards = [$this->buildLoginCardData($student, $loginUrl, null, $activeYearName, $student->cardPassword())];
 
         $safeNama = preg_replace('/[^A-Za-z0-9]+/', '_', $student->nama);
         $fileName = "Kartu_Login_{$safeNama}_{$student->nis}.pdf";
@@ -339,9 +342,25 @@ class StudentController extends Controller
 
         $students = $q->orderBy('education_program_id')->orderBy('nama')->get();
 
+        // Prefetch seluruh kata sandi kartu dan tahun ajaran aktif dalam 1 query (mencegah N+1 query pada ratusan siswa)
+        $activeYearName = AcademicYear::active()?->nama ?? '-';
+        $settingKeys = $students->map(fn (Student $s) => "student_card_pwd.{$s->id}")->all();
+        $pwdMap = $settingKeys ? Setting::whereIn('key', $settingKeys)->pluck('value', 'key') : collect();
+
         $loginUrl = ReportDataBuilder::baseUrl().route('login', [], false);
-        $qrLogin = QrService::svgDataUri($loginUrl, 130);
-        $cards = $students->map(fn (Student $s) => $this->buildLoginCardData($s, $loginUrl, $kelas))->all();
+        $qrLogin = QrService::pngDataUri($loginUrl, 3);
+        $cards = $students->map(function (Student $s) use ($loginUrl, $kelas, $activeYearName, $pwdMap) {
+            $pwd = (string) $s->nis;
+            if ($enc = $pwdMap->get("student_card_pwd.{$s->id}")) {
+                try {
+                    $pwd = Crypt::decryptString($enc);
+                } catch (\Throwable) {
+                    $pwd = (string) $s->nis;
+                }
+            }
+
+            return $this->buildLoginCardData($s, $loginUrl, $kelas, $activeYearName, $pwd);
+        })->all();
 
         $suffix = $kelas
             ? preg_replace('/[^A-Za-z0-9]+/', '_', $kelas->nama)
@@ -352,7 +371,7 @@ class StudentController extends Controller
         return $this->renderLoginCardsPdf($cards, $loginUrl, $qrLogin, $fileName, $request->boolean('unduh', true));
     }
 
-    private function buildLoginCardData(Student $student, string $loginUrl, ?Classroom $contextClass = null): array
+    private function buildLoginCardData(Student $student, string $loginUrl, ?Classroom $contextClass = null, string $activeYearName = '-', ?string $resolvedPassword = null): array
     {
         $user = $student->ensureLoginAccount();
         $enrollment = $student->enrollments->first();
@@ -366,9 +385,9 @@ class StudentController extends Controller
             'jk' => $student->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan',
             'program' => $student->program ? $student->program->nama.' ('.$student->program->setara.')' : '-',
             'kelas' => $classroom ? 'Kelas '.$classroom->tingkat.($classroom->paralel ? ' '.$classroom->paralel : '') : 'Belum ditempatkan',
-            'tahun_ajaran' => $classroom?->academicYear?->nama ?? (AcademicYear::active()?->nama ?? '-'),
+            'tahun_ajaran' => $classroom?->academicYear?->nama ?? $activeYearName,
             'username' => $user->username,
-            'password' => $student->cardPassword(),
+            'password' => $resolvedPassword ?? $student->cardPassword(),
             'status' => Student::STATUS[$student->status] ?? ucfirst((string) $student->status),
             'login_url' => $loginUrl,
         ];
@@ -376,25 +395,50 @@ class StudentController extends Controller
 
     private function renderLoginCardsPdf(array $cards, string $loginUrl, ?string $qrLogin, string $fileName, bool $unduh)
     {
+        @ini_set('memory_limit', '512M');
+        @set_time_limit(180);
+
         $school = SchoolProfile::current();
         $logoDataUri = $this->schoolLogoDataUri($school);
 
-        $bytes = Pdf::loadView('master.student-login-cards-pdf', [
+        // Gunakan placeholder pendek saat merender string HTML agar dokumen tidak membengkak ratusan MB
+        // dan tidak memicu kehabisan memori di Masterminds\HTML5\Parser\Scanner saat mencetak ratusan kartu.
+        $html = view('master.student-login-cards-pdf', [
             'cards' => $cards,
             'school' => $school,
-            'logoDataUri' => $logoDataUri,
+            'logoDataUri' => $logoDataUri ? '__LOGO_DATA_URI__' : null,
             'loginUrl' => $loginUrl,
-            'qrLogin' => $qrLogin,
-        ])
-            ->setPaper('a4', 'portrait')
-            ->setOptions([
-                'isRemoteEnabled' => false,
-                'isHtml5ParserEnabled' => true,
-                'defaultFont' => 'Helvetica',
-                'dpi' => 96,
-                'isFontSubsettingEnabled' => true,
-            ])
-            ->output();
+            'qrLogin' => $qrLogin ? '__QR_DATA_URI__' : null,
+        ])->render();
+
+        $pdf = Pdf::setPaper('a4', 'portrait')->setOptions([
+            'isRemoteEnabled' => false,
+            'isHtml5ParserEnabled' => true,
+            'defaultFont' => 'Helvetica',
+            'dpi' => 96,
+            'isFontSubsettingEnabled' => true,
+        ]);
+
+        $doc = new \DOMDocument('1.0', 'UTF-8');
+        $doc->preserveWhiteSpace = true;
+        $prevUseErrors = libxml_use_internal_errors(true);
+        $doc->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOWARNING | LIBXML_NOERROR);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevUseErrors);
+
+        foreach ($doc->getElementsByTagName('img') as $img) {
+            $src = $img->getAttribute('src');
+            if ($src === '__LOGO_DATA_URI__' && $logoDataUri) {
+                $img->setAttribute('src', $logoDataUri);
+            } elseif ($src === '__QR_DATA_URI__' && $qrLogin) {
+                $img->setAttribute('src', $qrLogin);
+            }
+        }
+
+        $dompdf = $pdf->getDomPDF();
+        $dompdf->loadDOM($doc);
+        $dompdf->render();
+        $bytes = (string) $dompdf->output();
 
         return response($bytes, 200, [
             'Content-Type' => 'application/pdf',
@@ -409,13 +453,13 @@ class StudentController extends Controller
             $mime = Storage::disk('local')->mimeType($sp->logo_path) ?: 'image/png';
             $bytes = Storage::disk('local')->get($sp->logo_path);
             if ($mime === 'image/png') {
-                $bytes = PngNormalizer::toRgbPng($bytes);
+                $bytes = PngNormalizer::toRgbPng($bytes, 64);
             }
 
             return 'data:'.$mime.';base64,'.base64_encode($bytes);
         }
         if ($defaultFile = SchoolProfile::defaultLogoFile()) {
-            $bytes = PngNormalizer::toRgbPng(file_get_contents($defaultFile));
+            $bytes = PngNormalizer::toRgbPng(file_get_contents($defaultFile), 64);
 
             return 'data:image/png;base64,'.base64_encode($bytes);
         }

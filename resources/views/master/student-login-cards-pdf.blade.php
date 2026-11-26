@@ -9,7 +9,7 @@
             margin: 0;
             padding: 0;
             font-family: Helvetica, Arial, sans-serif;
-            font-size: 9.5px;
+            font-size: 9px;
             color: #111827;
         }
         .page {
@@ -21,27 +21,28 @@
         }
         .sheet-head {
             border-bottom: 1.5px solid #0b2a5b;
-            padding-bottom: 4px;
+            padding-bottom: 3px;
             margin-bottom: 6px;
-            font-size: 9px;
+            font-size: 8.5px;
             color: #334155;
         }
-        .sheet-head table {
-            width: 100%;
-            border-collapse: collapse;
-        }
         .sheet-title {
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: bold;
             color: #0b2a5b;
             text-transform: uppercase;
             letter-spacing: 0.4px;
         }
+        .sheet-meta {
+            float: right;
+            color: #475569;
+            font-size: 8.5px;
+        }
         table.grid-table {
             width: 100%;
             border-collapse: separate;
-            border-spacing: 4mm 3.5mm;
-            margin: -2mm -4mm;
+            border-spacing: 3.5mm 3mm;
+            margin: -1.5mm -3.5mm;
         }
         td.card-cell {
             width: 50%;
@@ -49,15 +50,14 @@
         }
         .cut-box {
             border: 1px dashed #94a3b8;
-            padding: 2.5px;
-            border-radius: 7px;
+            padding: 2px;
+            border-radius: 5px;
             page-break-inside: avoid;
         }
         .login-card {
             border: 1.5px solid #0b2a5b;
-            border-radius: 5px;
+            border-radius: 4px;
             background: #ffffff;
-            overflow: hidden;
         }
         .card-head {
             background: #0b2a5b;
@@ -65,128 +65,105 @@
             padding: 5px 8px;
             border-bottom: 2px solid #d97706;
         }
-        .card-head table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .card-head td {
-            vertical-align: middle;
-        }
         .logo-img {
-            width: 26px;
-            height: 26px;
-        }
-        .logo-badge {
             width: 24px;
             height: 24px;
-            line-height: 24px;
+            float: left;
+            margin-right: 7px;
+        }
+        .logo-badge {
+            width: 22px;
+            height: 22px;
+            line-height: 22px;
             text-align: center;
             border-radius: 50%;
             background: #ffffff;
             color: #0b2a5b;
             font-weight: bold;
             font-size: 8px;
+            float: left;
+            margin-right: 7px;
         }
         .card-title {
-            font-size: 9.5px;
+            font-size: 9.2px;
             font-weight: bold;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
             text-transform: uppercase;
             color: #ffffff;
         }
         .card-sub {
-            font-size: 7.8px;
+            font-size: 7.5px;
             color: #dbeafe;
             margin-top: 1px;
         }
         .card-body {
-            padding: 5px 8px 4px;
+            padding: 5px 8px 3px;
         }
-        table.bio {
-            width: 100%;
-            border-collapse: collapse;
+        .bio-line {
+            font-size: 8.4px;
+            line-height: 1.38;
+            color: #0f172a;
         }
-        table.bio td {
-            padding: 1.2px 2px;
-            vertical-align: top;
-            font-size: 8.6px;
-            line-height: 1.25;
-        }
-        table.bio td.k {
+        .bio-k {
+            display: inline-block;
             width: 66px;
             color: #475569;
-            white-space: nowrap;
         }
-        table.bio td.s {
-            width: 7px;
-            text-align: center;
-            color: #475569;
-        }
-        table.bio td.v {
-            color: #0f172a;
+        .bio-v {
             font-weight: bold;
+            color: #0f172a;
         }
         .cred-wrap {
-            margin: 4px 8px 4px;
+            margin: 3px 8px 4px;
             border: 1px solid #93c5fd;
             background: #f0f7ff;
             border-radius: 4px;
             padding: 4px 6px;
+            position: relative;
         }
-        .cred-wrap table {
-            width: 100%;
-            border-collapse: collapse;
+        .qr-float {
+            float: right;
+            width: 42px;
+            text-align: center;
+            margin-left: 4px;
         }
-        .cred-row td {
-            padding: 1.2px 2px;
-            font-size: 8.5px;
-            vertical-align: middle;
+        .qr-float img {
+            width: 38px;
+            height: 38px;
+        }
+        .qr-cap {
+            font-size: 6px;
+            color: #475569;
+            margin-top: 1px;
+        }
+        .cred-line {
+            font-size: 8.3px;
+            line-height: 1.48;
         }
         .cred-lbl {
+            display: inline-block;
             width: 58px;
             color: #1e3a8a;
             font-weight: bold;
-            white-space: nowrap;
-        }
-        .cred-sep {
-            width: 6px;
-            text-align: center;
-            color: #1e3a8a;
         }
         .cred-val {
             font-family: "Courier New", Courier, monospace;
-            font-size: 9.5px;
+            font-size: 9px;
             font-weight: bold;
             color: #0b2a5b;
             background: #ffffff;
             border: 1px solid #bfdbfe;
-            border-radius: 3px;
-            padding: 1px 5px;
-            letter-spacing: 0.3px;
+            border-radius: 2px;
+            padding: 0 4px;
         }
         .cred-url {
-            font-size: 7.6px;
+            font-size: 7.3px;
             color: #1e40af;
-            word-break: break-all;
-        }
-        .qr-cell {
-            width: 44px;
-            text-align: center;
-            vertical-align: middle;
-            padding-left: 4px;
-        }
-        .qr-cell img {
-            width: 40px;
-            height: 40px;
-        }
-        .qr-cap {
-            font-size: 6.3px;
-            color: #475569;
-            margin-top: 1px;
         }
         .card-foot {
+            clear: both;
             padding: 0 8px 4px;
-            font-size: 7.1px;
+            font-size: 6.9px;
             color: #475569;
             line-height: 1.25;
         }
@@ -204,23 +181,15 @@
 @php($pages = array_chunk($cards, 8))
 @if(count($pages) === 0)
     <div class="sheet-head">
-        <div class="sheet-title">Kartu Login Peserta Didik — {{ $school->nama_lembaga }}</div>
+        <span class="sheet-title">Kartu Login Peserta Didik — {{ $school->nama_lembaga }}</span>
     </div>
     <div class="empty-state">Tidak ada data peserta didik untuk dicetak.</div>
 @else
     @foreach($pages as $pIdx => $pageCards)
         <div class="page {{ $loop->last ? 'last' : '' }}">
             <div class="sheet-head">
-                <table>
-                    <tr>
-                        <td>
-                            <span class="sheet-title">Kartu Login E-Raport Peserta Didik — {{ $school->nama_lembaga }}</span>
-                        </td>
-                        <td style="text-align:right">
-                            Total: {{ count($cards) }} kartu · Halaman {{ $pIdx + 1 }} dari {{ count($pages) }} (A4)
-                        </td>
-                    </tr>
-                </table>
+                <span class="sheet-meta">Total: {{ count($cards) }} kartu · Halaman {{ $pIdx + 1 }}/{{ count($pages) }} (A4)</span>
+                <span class="sheet-title">Kartu Login E-Raport Peserta Didik — {{ $school->nama_lembaga }}</span>
             </div>
 
             <table class="grid-table">
@@ -231,78 +200,32 @@
                                 <div class="cut-box">
                                     <div class="login-card">
                                         <div class="card-head">
-                                            <table>
-                                                <tr>
-                                                    <td style="width:30px">
-                                                        @if(!empty($logoDataUri))
-                                                            <img class="logo-img" src="{{ $logoDataUri }}" alt="Logo">
-                                                        @else
-                                                            <div class="logo-badge">PK</div>
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        <div class="card-title">Kartu Login Peserta Didik</div>
-                                                        <div class="card-sub">E-Raport {{ $school->nama_lembaga }}@if($school->npsn) · NPSN {{ $school->npsn }}@endif</div>
-                                                    </td>
-                                                </tr>
-                                            </table>
+                                            @if(!empty($logoDataUri))
+                                                <img class="logo-img" src="{{ $logoDataUri }}" alt="Logo">
+                                            @else
+                                                <div class="logo-badge">PK</div>
+                                            @endif
+                                            <div class="card-title">Kartu Login Peserta Didik</div>
+                                            <div class="card-sub">E-Raport {{ $school->nama_lembaga }}@if($school->npsn) · NPSN {{ $school->npsn }}@endif</div>
                                         </div>
 
                                         <div class="card-body">
-                                            <table class="bio">
-                                                <tr>
-                                                    <td class="k">Nama Lengkap</td>
-                                                    <td class="s">:</td>
-                                                    <td class="v">{{ \Illuminate\Support\Str::limit($c['nama'], 34) }}</td>
-                                                </tr>
-                                                <tr>
-                                                    <td class="k">NIS / NISN</td>
-                                                    <td class="s">:</td>
-                                                    <td class="v">{{ $c['nis'] }} / {{ $c['nisn'] }}</td>
-                                                </tr>
-                                                <tr>
-                                                    <td class="k">Program</td>
-                                                    <td class="s">:</td>
-                                                    <td class="v">{{ $c['program'] }}</td>
-                                                </tr>
-                                                <tr>
-                                                    <td class="k">Kelas / TA</td>
-                                                    <td class="s">:</td>
-                                                    <td class="v">{{ $c['kelas'] }} · TA {{ $c['tahun_ajaran'] }}</td>
-                                                </tr>
-                                            </table>
+                                            <div class="bio-line"><span class="bio-k">Nama Lengkap</span>: <span class="bio-v">{{ \Illuminate\Support\Str::limit($c['nama'], 32) }}</span></div>
+                                            <div class="bio-line"><span class="bio-k">NIS / NISN</span>: <span class="bio-v">{{ $c['nis'] }} / {{ $c['nisn'] }}</span></div>
+                                            <div class="bio-line"><span class="bio-k">Program</span>: <span class="bio-v">{{ $c['program'] }}</span></div>
+                                            <div class="bio-line"><span class="bio-k">Kelas / TA</span>: <span class="bio-v">{{ $c['kelas'] }} · TA {{ $c['tahun_ajaran'] }}</span></div>
                                         </div>
 
                                         <div class="cred-wrap">
-                                            <table>
-                                                <tr>
-                                                    <td>
-                                                        <table>
-                                                            <tr class="cred-row">
-                                                                <td class="cred-lbl">Portal Login</td>
-                                                                <td class="cred-sep">:</td>
-                                                                <td class="cred-url">{{ $c['login_url'] }}</td>
-                                                            </tr>
-                                                            <tr class="cred-row">
-                                                                <td class="cred-lbl">Username</td>
-                                                                <td class="cred-sep">:</td>
-                                                                <td><span class="cred-val">{{ $c['username'] }}</span></td>
-                                                            </tr>
-                                                            <tr class="cred-row">
-                                                                <td class="cred-lbl">Kata Sandi</td>
-                                                                <td class="cred-sep">:</td>
-                                                                <td><span class="cred-val">{{ $c['password'] }}</span></td>
-                                                            </tr>
-                                                        </table>
-                                                    </td>
-                                                    @if(!empty($qrLogin))
-                                                        <td class="qr-cell">
-                                                            <img src="{{ $qrLogin }}" alt="QR Login">
-                                                            <div class="qr-cap">Scan Portal</div>
-                                                        </td>
-                                                    @endif
-                                                </tr>
-                                            </table>
+                                            @if(!empty($qrLogin))
+                                                <div class="qr-float">
+                                                    <img src="{{ $qrLogin }}" alt="QR Login">
+                                                    <div class="qr-cap">Scan Portal</div>
+                                                </div>
+                                            @endif
+                                            <div class="cred-line"><span class="cred-lbl">Portal Login</span>: <span class="cred-url">{{ $c['login_url'] }}</span></div>
+                                            <div class="cred-line"><span class="cred-lbl">Username</span>: <span class="cred-val">{{ $c['username'] }}</span></div>
+                                            <div class="cred-line"><span class="cred-lbl">Kata Sandi</span>: <span class="cred-val">{{ $c['password'] }}</span></div>
                                         </div>
 
                                         <div class="card-foot">

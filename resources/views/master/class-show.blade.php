@@ -8,6 +8,11 @@
     </div>
     <div class="btn-group">
         <a class="btn light" href="{{ route('master.classes.index', ['academic_year_id' => $class->academic_year_id]) }}">Kembali</a>
+        @perm('students.manage')
+            @if($enrollments->isNotEmpty())
+                <a class="btn light" href="{{ route('master.students.login-cards.pdf', ['kelas_id' => $class->id]) }}">@icon('print') Cetak Kartu Login Kelas (PDF)</a>
+            @endif
+        @endperm
         <a class="btn sky" href="{{ route('reports.index', ['kelas_id' => $class->id]) }}">@icon('file-check') Lihat Rapor Kelas</a>
     </div>
 </div>
@@ -44,6 +49,9 @@
                     <td>{{ $e->student->jenis_kelamin }}</td>
                     <td><span class="badge {{ $e->status === 'aktif' ? 'green' : 'blue' }}">{{ \App\Models\StudentEnrollment::STATUS[$e->status] ?? $e->status }}</span></td>
                     <td class="actions">
+                        @perm('students.manage')
+                            <a class="btn sky sm" href="{{ route('master.students.login-card.pdf', $e->student) }}" title="Cetak Kartu Login PDF">@icon('print') Kartu Login</a>
+                        @endperm
                         @perm('classes.manage')
                             <form method="POST" action="{{ route('master.classes.remove-student', [$class, $e]) }}" style="display:inline" data-confirm="Keluarkan {{ $e->student->nama }} dari kelas {{ $class->nama }}?">@csrf @method('DELETE')<button class="btn red sm" type="submit">@icon('trash') Keluarkan</button></form>
                         @endperm

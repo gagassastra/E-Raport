@@ -15,7 +15,7 @@ class UserController extends Controller
     {
         $roles = Role::orderBy('id')->get();
         $editing = $request->filled('edit') ? User::find($request->query('edit')) : null;
-        $users = User::with('role')
+        $users = User::with('role', 'student')
             ->when($request->filled('role_id'), fn ($q) => $q->where('role_id', $request->query('role_id')))
             ->when($request->filled('q'), fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', '%'.$request->query('q').'%')->orWhere('username', 'like', '%'.$request->query('q').'%')->orWhere('email', 'like', '%'.$request->query('q').'%')))
             ->orderBy('role_id')->orderBy('name')
@@ -77,6 +77,7 @@ class UserController extends Controller
         if (filled($data['password'] ?? null)) {
             $upd['password'] = Hash::make($data['password']);
             $upd['must_change_password'] = false;
+            $user->student?->saveCardPassword($data['password']);
         }
         $user->update($upd);
         ActivityLogger::log('ubah', 'pengguna', "Memperbarui akun pengguna {$user->name}.", $user);

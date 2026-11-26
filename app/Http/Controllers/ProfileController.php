@@ -48,6 +48,7 @@ class ProfileController extends Controller
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers(), 'different:password_lama'],
         ]);
         $request->user()->forceFill(['password' => Hash::make($data['password']), 'must_change_password' => false])->save();
+        $request->user()->student?->saveCardPassword($data['password']);
         ActivityLogger::log('ubah_password', 'profil', 'Mengganti kata sandi.', $request->user());
 
         return redirect()->route('dashboard')->with('success', 'Kata sandi berhasil diganti.');

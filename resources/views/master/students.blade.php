@@ -6,6 +6,7 @@
     <div class="btn-group">
         <a class="btn light" href="{{ route('master.students.export') }}">@icon('download') Ekspor CSV</a>
         @perm('students.manage')
+            <a class="btn sky" href="{{ route('master.students.login-cards.pdf', request()->only(['q', 'program_id', 'status', 'tahun_masuk'])) }}">@icon('print') Cetak Semua Kartu Login (PDF)</a>
             <a class="btn" href="{{ route('master.students.create') }}">@icon('plus') Tambah Peserta Didik</a>
         @endperm
     </div>
@@ -51,6 +52,7 @@
                 <td class="actions">
                     <a class="btn light sm" href="{{ route('master.students.show', $s) }}">@icon('eye') Detail</a>
                     @perm('students.manage')
+                        <a class="btn sky sm" href="{{ route('master.students.login-card.pdf', $s) }}" title="Cetak Kartu Login PDF">@icon('print') Kartu Login</a>
                         <a class="btn light sm" href="{{ route('master.students.edit', $s) }}">@icon('edit')</a>
                         <form method="POST" action="{{ route('master.students.destroy', $s) }}" style="display:inline" data-confirm="Hapus peserta didik {{ $s->nama }}?">@csrf @method('DELETE')<button class="btn red sm" type="submit">@icon('trash')</button></form>
                     @endperm

@@ -1,7 +1,12 @@
 @extends('layouts.app')
 @section('title', 'Kelola Pengguna')
 @section('content')
-<div class="page-head"><div><h1>Kelola Seluruh Pengguna</h1><p>Pengelolaan akun untuk 5 role: Super Admin, Kepala PKBM, Operator Sekolah, Guru/Wali Kelas, dan Peserta Didik.</p></div></div>
+<div class="page-head">
+    <div><h1>Kelola Seluruh Pengguna</h1><p>Pengelolaan akun untuk 5 role: Super Admin, Kepala PKBM, Operator Sekolah, Guru/Wali Kelas, dan Peserta Didik.</p></div>
+    <div class="btn-group">
+        <a class="btn sky" href="{{ route('master.students.login-cards.pdf') }}">@icon('print') Cetak Semua Kartu Login Siswa (PDF)</a>
+    </div>
+</div>
 
 <div class="grid g-main" style="align-items:start">
     <div class="card">
@@ -21,6 +26,9 @@
                     <td class="small muted">{{ $u->last_login_at?->diffForHumans() ?? 'Belum pernah' }}</td>
                     <td><span class="badge {{ $u->is_active ? 'green' : 'red' }}">{{ $u->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                     <td class="actions">
+                        @if($u->student)
+                            <a class="btn sky sm" href="{{ route('master.students.login-card.pdf', $u->student) }}" title="Cetak Kartu Login Siswa PDF">@icon('print') Kartu Login</a>
+                        @endif
                         <a class="btn light sm" href="{{ route('admin.users.index', array_merge(request()->query(), ['edit' => $u->id])) }}">@icon('edit') Edit</a>
                         @if($u->id !== auth()->id())
                             <form method="POST" action="{{ route('admin.users.destroy', $u) }}" style="display:inline" data-confirm="Hapus pengguna {{ $u->name }}?">@csrf @method('DELETE')<button class="btn red sm" type="submit">@icon('trash')</button></form>

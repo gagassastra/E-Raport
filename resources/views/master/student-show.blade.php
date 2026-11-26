@@ -5,7 +5,10 @@
     <div><h1>{{ $student->nama }}</h1><p>NIS {{ $student->nis }} · NISN {{ $student->nisn ?: '-' }} · {{ $student->program->nama }} ({{ $student->program->setara }})</p></div>
     <div class="btn-group">
         <a class="btn light" href="{{ route('master.students.index') }}">Kembali</a>
-        @perm('students.manage')<a class="btn" href="{{ route('master.students.edit', $student) }}">@icon('edit') Edit Data</a>@endperm
+        @perm('students.manage')
+            <a class="btn sky" href="{{ route('master.students.login-card.pdf', $student) }}">@icon('print') Cetak Kartu Login (PDF)</a>
+            <a class="btn" href="{{ route('master.students.edit', $student) }}">@icon('edit') Edit Data</a>
+        @endperm
     </div>
 </div>
 
@@ -70,8 +73,14 @@
                 <dt>Alamat</dt><dd>{{ $student->alamat ?: '-' }}</dd>
                 <dt>Program</dt><dd>{{ $student->program->nama }}</dd>
                 <dt>Tahun Masuk</dt><dd>{{ $student->tahun_masuk ?: '-' }}</dd>
-                <dt>Akun Login</dt><dd><code>{{ $student->user?->username ?? '-' }}</code></dd>
+                <dt>Akun Login</dt><dd><code>{{ $student->user?->username ?? $student->nis }}</code></dd>
+                @perm('students.manage')
+                <dt>Kata Sandi Kartu</dt><dd><code>{{ $student->cardPassword() }}</code></dd>
+                @endperm
             </dl>
+            @perm('students.manage')
+            <a class="btn sky block mt" href="{{ route('master.students.login-card.pdf', $student) }}">@icon('print') Cetak Kartu Login Siswa (PDF A4)</a>
+            @endperm
         </div>
     </div>
 </div>

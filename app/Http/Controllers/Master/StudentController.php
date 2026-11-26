@@ -3,14 +3,22 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
+use App\Models\Classroom;
 use App\Models\EducationProgram;
 use App\Models\Role;
+use App\Models\SchoolProfile;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\QrService;
+use App\Services\ReportDataBuilder;
+use App\Support\PngNormalizer;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -60,17 +68,18 @@ class StudentController extends Controller
         ]);
 
         $username = ($data['username'] ?? null) ?: $data['nis'];
+        $plainPassword = ($data['password'] ?? null) ?: $data['nis'];
         if (User::where('username', $username)->exists()) {
             throw ValidationException::withMessages(['username' => 'Nama pengguna sudah terpakai.']);
         }
         $roleSiswa = Role::where('slug', 'siswa')->firstOrFail();
 
-        $student = DB::transaction(function () use ($data, $username, $roleSiswa) {
+        $student = DB::transaction(function () use ($data, $username, $plainPassword, $roleSiswa) {
             $user = User::create([
                 'name' => $data['nama'],
                 'username' => $username,
                 'phone' => ($data['telepon'] ?? null) ?: null,
-                'password' => Hash::make(($data['password'] ?? null) ?: $data['nis']),
+                'password' => Hash::make($plainPassword),
                 'role_id' => $roleSiswa->id,
                 'is_active' => $data['status'] === 'aktif',
             ]);
@@ -78,7 +87,10 @@ class StudentController extends Controller
             $data['user_id'] = $user->id;
             $data['nisn'] = ($data['nisn'] ?? null) ?: null;
 
-            return Student::create($data);
+            $created = Student::create($data);
+            $created->saveCardPassword($plainPassword);
+
+            return $created;
         });
 
         ActivityLogger::log('tambah', 'siswa', "Menambahkan peserta didik {$student->nama} (NIS {$student->nis}).", $student);
@@ -136,18 +148,20 @@ class StudentController extends Controller
 
         DB::transaction(function () use ($data, $student, $roleSiswa) {
             $isActive = in_array($data['status'], ['aktif', 'lulus'], true);
+            $newPlainPassword = filled($data['password'] ?? null) ? $data['password'] : null;
             if ($student->user) {
                 $upd = ['name' => $data['nama'], 'username' => $data['username'], 'phone' => ($data['telepon'] ?? null) ?: null, 'is_active' => $isActive];
-                if (filled($data['password'] ?? null)) {
-                    $upd['password'] = Hash::make($data['password']);
+                if ($newPlainPassword !== null) {
+                    $upd['password'] = Hash::make($newPlainPassword);
                 }
                 $student->user->update($upd);
             } else {
+                $newPlainPassword = $newPlainPassword ?? $data['nis'];
                 $u = User::create([
                     'name' => $data['nama'],
                     'username' => $data['username'],
                     'phone' => ($data['telepon'] ?? null) ?: null,
-                    'password' => Hash::make(($data['password'] ?? null) ?: $data['nis']),
+                    'password' => Hash::make($newPlainPassword),
                     'role_id' => $roleSiswa->id,
                     'is_active' => $isActive,
                 ]);
@@ -157,6 +171,9 @@ class StudentController extends Controller
             $data['user_id'] = $student->user_id;
             $data['nisn'] = ($data['nisn'] ?? null) ?: null;
             $student->update($data);
+            if ($newPlainPassword !== null) {
+                $student->saveCardPassword($newPlainPassword);
+            }
         });
 
         ActivityLogger::log('ubah', 'siswa', "Memperbarui data peserta didik {$student->nama}.", $student);
@@ -260,7 +277,7 @@ class StudentController extends Controller
                     if ($nisn && Student::where('nisn', $nisn)->exists()) {
                         $nisn = null;
                     }
-                    Student::create([
+                    $st = Student::create([
                         'user_id' => $u->id, 'nis' => $nis, 'nisn' => $nisn, 'nama' => $nama, 'jenis_kelamin' => $jk,
                         'tempat_lahir' => $r['tempat_lahir'] ?? null, 'tanggal_lahir' => $tgl,
                         'agama' => $r['agama'] ?? 'Islam', 'alamat' => $r['alamat'] ?? null,
@@ -269,6 +286,7 @@ class StudentController extends Controller
                         'status' => in_array($r['status'] ?? '', array_keys(Student::STATUS), true) ? $r['status'] : 'aktif',
                         'tahun_masuk' => is_numeric($r['tahun_masuk'] ?? null) ? (int) $r['tahun_masuk'] : (int) date('Y'),
                     ]);
+                    $st->saveCardPassword($nis);
                     $created++;
                 }
             }
@@ -278,5 +296,130 @@ class StudentController extends Controller
         ActivityLogger::log('impor', 'siswa', "Impor CSV peserta didik: {$created} baru, {$updated} diperbarui.");
 
         return back()->with('success', "Impor CSV selesai: {$created} peserta didik baru ditambahkan, {$updated} diperbarui.");
+    }
+
+    /** Cetak Kartu Login satu peserta didik dalam format PDF A4 (khusus Operator & Super Admin). */
+    public function loginCardPdf(Request $request, Student $student)
+    {
+        abort_unless($request->user()->hasPermission('students.manage'), 403);
+        $student->load([
+            'program',
+            'user',
+            'enrollments' => fn ($e) => $e->where('status', 'aktif')->with('classroom.academicYear')->orderByDesc('academic_year_id'),
+        ]);
+
+        $loginUrl = ReportDataBuilder::baseUrl().route('login', [], false);
+        $qrLogin = QrService::svgDataUri($loginUrl, 130);
+        $cards = [$this->buildLoginCardData($student, $loginUrl)];
+
+        $safeNama = preg_replace('/[^A-Za-z0-9]+/', '_', $student->nama);
+        $fileName = "Kartu_Login_{$safeNama}_{$student->nis}.pdf";
+        ActivityLogger::log('cetak_kartu_login', 'siswa', "Mencetak kartu login PDF peserta didik {$student->nama} (NIS {$student->nis}).", $student);
+
+        return $this->renderLoginCardsPdf($cards, $loginUrl, $qrLogin, $fileName, $request->boolean('unduh', true));
+    }
+
+    /** Cetak Kartu Login seluruh peserta didik (atau sesuai filter/kelas) dalam format PDF A4 (khusus Operator & Super Admin). */
+    public function loginCardsPdf(Request $request)
+    {
+        abort_unless($request->user()->hasPermission('students.manage'), 403);
+
+        $kelas = $request->filled('kelas_id') ? Classroom::with('program', 'academicYear')->findOrFail((int) $request->query('kelas_id')) : null;
+
+        $q = Student::with([
+            'program',
+            'user',
+            'enrollments' => fn ($e) => $e->where('status', 'aktif')->with('classroom.academicYear')->orderByDesc('academic_year_id'),
+        ])
+            ->search($request->query('q'))
+            ->when($request->filled('program_id'), fn ($x) => $x->where('education_program_id', $request->query('program_id')))
+            ->when($request->filled('status'), fn ($x) => $x->where('status', $request->query('status')))
+            ->when($request->filled('tahun_masuk'), fn ($x) => $x->where('tahun_masuk', $request->query('tahun_masuk')))
+            ->when($kelas, fn ($x) => $x->whereHas('enrollments', fn ($e) => $e->where('class_id', $kelas->id)));
+
+        $students = $q->orderBy('education_program_id')->orderBy('nama')->get();
+
+        $loginUrl = ReportDataBuilder::baseUrl().route('login', [], false);
+        $qrLogin = QrService::svgDataUri($loginUrl, 130);
+        $cards = $students->map(fn (Student $s) => $this->buildLoginCardData($s, $loginUrl, $kelas))->all();
+
+        $suffix = $kelas
+            ? preg_replace('/[^A-Za-z0-9]+/', '_', $kelas->nama)
+            : 'Semua_Peserta_Didik';
+        $fileName = "Kartu_Login_{$suffix}.pdf";
+        ActivityLogger::log('cetak_kartu_login_massal', 'siswa', 'Mencetak kartu login PDF peserta didik ('.count($cards).' kartu).', $kelas);
+
+        return $this->renderLoginCardsPdf($cards, $loginUrl, $qrLogin, $fileName, $request->boolean('unduh', true));
+    }
+
+    private function buildLoginCardData(Student $student, string $loginUrl, ?Classroom $contextClass = null): array
+    {
+        $user = $student->ensureLoginAccount();
+        $enrollment = $student->enrollments->first();
+        $classroom = $contextClass ?? $enrollment?->classroom;
+
+        return [
+            'id' => $student->id,
+            'nama' => $student->nama,
+            'nis' => $student->nis,
+            'nisn' => $student->nisn ?: '-',
+            'jk' => $student->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan',
+            'program' => $student->program ? $student->program->nama.' ('.$student->program->setara.')' : '-',
+            'kelas' => $classroom ? 'Kelas '.$classroom->tingkat.($classroom->paralel ? ' '.$classroom->paralel : '') : 'Belum ditempatkan',
+            'tahun_ajaran' => $classroom?->academicYear?->nama ?? (AcademicYear::active()?->nama ?? '-'),
+            'username' => $user->username,
+            'password' => $student->cardPassword(),
+            'status' => Student::STATUS[$student->status] ?? ucfirst((string) $student->status),
+            'login_url' => $loginUrl,
+        ];
+    }
+
+    private function renderLoginCardsPdf(array $cards, string $loginUrl, ?string $qrLogin, string $fileName, bool $unduh)
+    {
+        $school = SchoolProfile::current();
+        $logoDataUri = $this->schoolLogoDataUri($school);
+
+        $bytes = Pdf::loadView('master.student-login-cards-pdf', [
+            'cards' => $cards,
+            'school' => $school,
+            'logoDataUri' => $logoDataUri,
+            'loginUrl' => $loginUrl,
+            'qrLogin' => $qrLogin,
+        ])
+            ->setPaper('a4', 'portrait')
+            ->setOptions([
+                'isRemoteEnabled' => false,
+                'isHtml5ParserEnabled' => true,
+                'defaultFont' => 'Helvetica',
+                'dpi' => 96,
+                'isFontSubsettingEnabled' => true,
+            ])
+            ->output();
+
+        return response($bytes, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => ($unduh ? 'attachment' : 'inline').'; filename="'.$fileName.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function schoolLogoDataUri(SchoolProfile $sp): ?string
+    {
+        if ($sp->logo_path && Storage::disk('local')->exists($sp->logo_path)) {
+            $mime = Storage::disk('local')->mimeType($sp->logo_path) ?: 'image/png';
+            $bytes = Storage::disk('local')->get($sp->logo_path);
+            if ($mime === 'image/png') {
+                $bytes = PngNormalizer::toRgbPng($bytes);
+            }
+
+            return 'data:'.$mime.';base64,'.base64_encode($bytes);
+        }
+        if ($defaultFile = SchoolProfile::defaultLogoFile()) {
+            $bytes = PngNormalizer::toRgbPng(file_get_contents($defaultFile));
+
+            return 'data:image/png;base64,'.base64_encode($bytes);
+        }
+
+        return null;
     }
 }

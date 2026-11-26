@@ -132,6 +132,8 @@ Route::middleware(['auth', 'active', 'password.fresh'])->group(function () {
         Route::post('/peserta-didik', [StudentController::class, 'store'])->middleware('permission:students.manage')->name('students.store');
         Route::get('/peserta-didik/ekspor-csv', [StudentController::class, 'export'])->middleware('permission:students.view,students.manage')->name('students.export');
         Route::post('/peserta-didik/impor-csv', [StudentController::class, 'import'])->middleware('permission:students.manage')->name('students.import');
+        Route::get('/peserta-didik/kartu-login/pdf', [StudentController::class, 'loginCardsPdf'])->middleware('permission:students.manage')->name('students.login-cards.pdf');
+        Route::get('/peserta-didik/{student}/kartu-login/pdf', [StudentController::class, 'loginCardPdf'])->middleware('permission:students.manage')->name('students.login-card.pdf');
         Route::get('/peserta-didik/{student}', [StudentController::class, 'show'])->middleware('permission:students.view,students.manage')->name('students.show');
         Route::get('/peserta-didik/{student}/edit', [StudentController::class, 'edit'])->middleware('permission:students.manage')->name('students.edit');
         Route::put('/peserta-didik/{student}', [StudentController::class, 'update'])->middleware('permission:students.manage')->name('students.update');

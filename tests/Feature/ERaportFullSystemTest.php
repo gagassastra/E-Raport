@@ -409,4 +409,64 @@ class ERaportFullSystemTest extends TestCase
             $this->actingAs($kepala)->get($url)->assertStatus(200);
         }
     }
+
+    public function test_student_login_card_pdf_single_and_all_for_operator_and_super_admin(): void
+    {
+        $super = User::where('username', 'superadmin')->firstOrFail();
+        $operator = User::where('username', 'operator')->firstOrFail();
+        $kepala = User::where('username', 'kepalapkbm')->firstOrFail();
+        $wali = User::where('username', 'walikelas')->firstOrFail();
+        $paketB = EducationProgram::where('kode', 'paket_b')->firstOrFail();
+
+        $this->actingAs($operator)->post(route('master.students.store'), [
+            'nis' => 'B202601',
+            'nisn' => '0011223301',
+            'nama' => 'Budi Santoso',
+            'jenis_kelamin' => 'L',
+            'education_program_id' => $paketB->id,
+            'status' => 'aktif',
+            'tahun_masuk' => 2026,
+            'username' => 'budi2026',
+            'password' => 'rahasia123',
+        ])->assertRedirect();
+
+        $this->actingAs($operator)->post(route('master.students.store'), [
+            'nis' => 'B202602',
+            'nisn' => '0011223302',
+            'nama' => 'Citra Lestari',
+            'jenis_kelamin' => 'P',
+            'education_program_id' => $paketB->id,
+            'status' => 'aktif',
+            'tahun_masuk' => 2026,
+        ])->assertRedirect();
+
+        $budi = Student::where('nis', 'B202601')->firstOrFail();
+        $citra = Student::where('nis', 'B202602')->firstOrFail();
+        $this->assertSame('rahasia123', $budi->cardPassword());
+        $this->assertSame('B202602', $citra->cardPassword());
+
+        // Operator dapat mencetak kartu login satu persatu maupun semuanya dalam PDF A4
+        $singleOp = $this->actingAs($operator)->get(route('master.students.login-card.pdf', $budi));
+        $singleOp->assertStatus(200);
+        $this->assertStringStartsWith('%PDF-', $singleOp->getContent());
+
+        $allOp = $this->actingAs($operator)->get(route('master.students.login-cards.pdf'));
+        $allOp->assertStatus(200);
+        $this->assertStringStartsWith('%PDF-', $allOp->getContent());
+
+        // Super Admin dapat mencetak kartu login satu persatu maupun semuanya dalam PDF A4
+        $singleSa = $this->actingAs($super)->get(route('master.students.login-card.pdf', $citra));
+        $singleSa->assertStatus(200);
+        $this->assertStringStartsWith('%PDF-', $singleSa->getContent());
+
+        $allSa = $this->actingAs($super)->get(route('master.students.login-cards.pdf'));
+        $allSa->assertStatus(200);
+        $this->assertStringStartsWith('%PDF-', $allSa->getContent());
+
+        // Role lain (Kepala PKBM, Wali Kelas, Siswa) tidak diizinkan mencetak kartu login siswa
+        foreach ([$kepala, $wali, $budi->user] as $forbiddenUser) {
+            $this->actingAs($forbiddenUser)->get(route('master.students.login-card.pdf', $budi))->assertStatus(403);
+            $this->actingAs($forbiddenUser)->get(route('master.students.login-cards.pdf'))->assertStatus(403);
+        }
+    }
 }
